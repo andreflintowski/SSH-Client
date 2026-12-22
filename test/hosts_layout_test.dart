@@ -5,7 +5,7 @@ import 'package:ssh_client/data/host_repository.dart';
 import 'package:ssh_client/models/host.dart';
 import 'package:ssh_client/screens/hosts_screen.dart';
 import 'package:ssh_client/widgets/finish.dart';
-import 'package:ssh_client/widgets/metal_button.dart';
+import 'package:ssh_client/widgets/host_action.dart';
 
 void main() {
   for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
@@ -64,7 +64,7 @@ void main() {
         home: Scaffold(
           body: MediaQuery(
             data: const MediaQueryData(disableAnimations: true),
-            child: MetalButton(
+            child: HostAction(
               label: 'Connect',
               icon: Icons.terminal,
               onPressed: () => presses++,

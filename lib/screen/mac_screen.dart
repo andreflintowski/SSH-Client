@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/mac_profiles.dart';
-import '../widgets/metal_button.dart';
+import '../widgets/host_action.dart';
 import '../widgets/finish.dart';
 import '../data/screen_store.dart';
 import '../models/host.dart';
@@ -441,7 +441,7 @@ class _MacScreenState extends State<MacScreen> with WidgetsBindingObserver {
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               const SizedBox(height: 16),
-              MetalButton(
+              HostAction(
                 onPressed: _submit,
                 icon: Icons.desktop_mac_outlined,
                 label: copy('Sign in', 'Войти'),
@@ -548,7 +548,7 @@ class _MacScreenState extends State<MacScreen> with WidgetsBindingObserver {
                                         constraints: const BoxConstraints(
                                           maxWidth: 300,
                                         ),
-                                        child: MetalButton(
+                                        child: HostAction(
                                           onPressed: _connect,
                                           icon: Icons.refresh,
                                           label: copy('Retry', 'Повторить'),

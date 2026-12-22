@@ -5,7 +5,7 @@ import '../data/host_repository.dart';
 import '../models/host.dart';
 import '../screen/mac_screen.dart';
 import '../widgets/finish.dart';
-import '../widgets/metal_button.dart';
+import '../widgets/host_action.dart';
 import 'host_edit_screen.dart';
 import 'terminal_screen.dart';
 
@@ -173,7 +173,7 @@ class _HostsScreenState extends State<HostsScreen> {
                                           ),
                                         )
                                       else if (query.isEmpty) ...[
-                                        MetalButton(
+                                        HostAction(
                                           label: copy('New host', 'Новый хост'),
                                           icon: Icons.add,
                                           onPressed: () => _edit(context, null),
@@ -383,14 +383,14 @@ class _HostsScreenState extends State<HostsScreen> {
                       c.maxWidth < 280 ||
                       MediaQuery.textScalerOf(ctx).scale(15) > 18;
                   final actions = [
-                    MetalButton(
+                    HostAction(
                       label: copy('Terminal', 'Терминал'),
                       icon: Icons.terminal,
-                      titanium: ios,
+                      secondary: ios,
                       onPressed: terminal,
                     ),
                     if (ios)
-                      MetalButton(
+                      HostAction(
                         label: copy('Screen', 'Экран'),
                         icon: Icons.desktop_mac_outlined,
                         onPressed: () => Navigator.of(context).push(
