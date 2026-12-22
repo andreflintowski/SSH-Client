@@ -152,6 +152,10 @@ jobs:
           channel: stable
           cache: true
       - if: steps.check.outputs.ready == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - if: steps.check.outputs.ready == 'true'
         name: Check Apple key
         run: |
           # Reports only the shape of the secrets and the API status, never their values.
