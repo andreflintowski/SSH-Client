@@ -114,7 +114,7 @@ void main() {
       id: 'missing',
       label: 'Gone',
       hostname: '10.0.0.9',
-      username: 'andre',
+      username: 'tester',
     );
 
     await t.pumpWidget(
@@ -164,9 +164,10 @@ void main() {
       id: 'pub',
       label: 'Public Mac',
       hostname: '8.8.8.8',
-      username: 'andre',
+      username: 'tester',
     );
 
+    await store.save(publicHost, (username: 'tester', password: 'saved'));
     await t.pumpWidget(
       MaterialApp(home: MacScreen(host: publicHost, screenStore: store)),
     );

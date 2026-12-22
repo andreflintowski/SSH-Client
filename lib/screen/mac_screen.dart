@@ -85,6 +85,16 @@ class _MacScreenState extends State<MacScreen> with WidgetsBindingObserver {
     } else if (state != AppLifecycleState.resumed && !_paused) {
       setState(() => _paused = true);
       _channel?.invokeMethod<void>('stop');
+      // Consent to unencrypted traffic covers only the foreground session.
+      final login = _login;
+      if (!_isPrivate && login != null) {
+        _channel?.setMethodCallHandler(null);
+        _channel = null;
+        _password.text = login.password;
+        _login = null;
+        _status = 'login';
+        _error = null;
+      }
     }
   }
 
@@ -109,7 +119,7 @@ class _MacScreenState extends State<MacScreen> with WidgetsBindingObserver {
   }
 
   void _created(int id) {
-    if (!mounted) return;
+    if (!mounted || _login == null) return;
     final channel = MethodChannel('ssh_client/screen/$id');
     _channel = channel;
     channel.setMethodCallHandler((call) async {

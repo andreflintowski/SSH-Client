@@ -2,7 +2,7 @@ name: Build apps
 
 on:
   push:
-    branches: [main, initial-mvp]
+    branches: [main]
   pull_request:
     branches: [main, initial-mvp, codex/mac-screen]
   workflow_dispatch:
@@ -103,7 +103,7 @@ jobs:
   # Signs with the Apple developer account and uploads to TestFlight.
   # Needs repo secrets APPSTORE_KEY_ID, APPSTORE_ISSUER_ID, APPSTORE_KEY_P8, APPLE_TEAM_ID.
   testflight:
-    if: ((github.ref == 'refs/heads/main' || github.ref == 'refs/heads/initial-mvp') && github.event_name == 'push') || (github.event_name == 'workflow_dispatch' && inputs.upload_testflight && !inputs.diagnose_only && inputs.signing_csr == '')
+    if: (github.ref == 'refs/heads/main' && github.event_name == 'push') || (github.event_name == 'workflow_dispatch' && inputs.upload_testflight && !inputs.diagnose_only && inputs.signing_csr == '')
     runs-on: macos-latest
     env:
       KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
@@ -314,10 +314,10 @@ jobs:
 
   # One fixed download page: github.com/<repo>/releases/latest
   release:
-    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/initial-mvp') && github.event_name == 'push'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     needs: [android, ios]
     runs-on: ubuntu-latest
-    # Runs replace the same release, so they must not overlap.
+    # Keep publishing ordered across pushes.
     concurrency:
       group: release-latest
       cancel-in-progress: false
@@ -331,13 +331,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release delete latest --cleanup-tag --yes || true
-          # The deleted tag can linger for a moment, so retry the create.
-          for i in 1 2 3 4 5; do
-            gh release create latest SSH.apk SSH.ipa \
-              --target "$GITHUB_SHA" \
-              --title "SSH (сборка ${GITHUB_RUN_NUMBER})" \
-              --notes "Android: скачайте SSH.apk на телефон и откройте его. iPhone: SSH.ipa." && exit 0
-            sleep $((i * 5))
-          done
-          exit 1
+          gh release create "build-${GITHUB_RUN_NUMBER}" SSH.apk SSH.ipa \
+            --target "$GITHUB_SHA" --latest \
+            --title "SSH (сборка ${GITHUB_RUN_NUMBER})" \
+            --notes "Android — SSH.apk. Для iPhone и iPad используйте TestFlight. SSH.ipa поставляется без подписи."
