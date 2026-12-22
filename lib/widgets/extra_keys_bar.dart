@@ -13,9 +13,9 @@ class ExtraKeysBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = session.terminal;
     return Material(
-      color: const Color(0xFF1E1E1E),
+      color: const Color(0xFF0D0E11),
       child: SizedBox(
-        height: 44,
+        height: 52,
         child: ListenableBuilder(
           listenable: session,
           builder: (context, _) => ListView(
@@ -28,7 +28,20 @@ class ExtraKeysBar extends StatelessWidget {
               _key('↓', () => t.keyInput(TerminalKey.arrowDown)),
               _key('←', () => t.keyInput(TerminalKey.arrowLeft)),
               _key('→', () => t.keyInput(TerminalKey.arrowRight)),
-              for (final s in ['|', '-', '/', r'\', '_', r'$', '~', ':', '*', '&', "'", '"'])
+              for (final s in [
+                '|',
+                '-',
+                '/',
+                r'\',
+                '_',
+                r'$',
+                '~',
+                ':',
+                '*',
+                '&',
+                "'",
+                '"',
+              ])
                 _key(s, () => session.send(s)),
               _key('Home', () => t.keyInput(TerminalKey.home)),
               _key('End', () => t.keyInput(TerminalKey.end)),
@@ -42,14 +55,28 @@ class ExtraKeysBar extends StatelessWidget {
   }
 
   Widget _key(String label, VoidCallback onTap, {bool active = false}) {
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        color: active ? Colors.blueGrey : null,
-        child: Text(label,
-            style: const TextStyle(color: Colors.white, fontSize: 15)),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+      child: Material(
+        color: active ? const Color(0xffe6e9f2) : const Color(0xff242529),
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minWidth: 44),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 9),
+            child: Text(
+              label,
+              style: TextStyle(
+                color: active ? Colors.black : Colors.white,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

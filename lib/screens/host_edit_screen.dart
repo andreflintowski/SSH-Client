@@ -1,3 +1,5 @@
+import '../widgets/finish.dart';
+
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -56,8 +58,10 @@ class _HostEditScreenState extends State<HostEditScreen> {
     } catch (_) {
       if (mounted) {
         setState(
-          () => _loadError =
-              'Could not read saved credentials. Unlock your device and retry.',
+          () => _loadError = copy(
+            'Could not read saved credentials. Unlock your device and retry.',
+            'Разблокируйте устройство и повторите попытку чтения пароля или ключа.',
+          ),
         );
       }
     } finally {
@@ -121,8 +125,13 @@ class _HostEditScreenState extends State<HostEditScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not save the host. Please try again.'),
+          SnackBar(
+            content: Text(
+              copy(
+                'Could not save the host. Please try again.',
+                'Не удалось сохранить хост. Попробуйте ещё раз.',
+              ),
+            ),
           ),
         );
       }
@@ -141,25 +150,34 @@ class _HostEditScreenState extends State<HostEditScreen> {
 
   String? _validatePrivateKey(String? v) {
     final trimmed = v?.trim() ?? '';
-    if (trimmed.isEmpty) return 'Required';
+    if (trimmed.isEmpty) return copy('Required', 'Обязательное поле');
     if (!trimmed.contains('-----BEGIN ') ||
         !trimmed.contains('PRIVATE KEY-----')) {
-      return 'Enter a valid PEM or OpenSSH private key';
+      return copy(
+        'Enter a valid PEM or OpenSSH private key',
+        'Введите закрытый ключ PEM или OpenSSH',
+      );
     }
     return null;
   }
 
-  String? _required(String? v) =>
-      (v == null || v.trim().isEmpty) ? 'Required' : null;
+  String? _required(String? v) => (v == null || v.trim().isEmpty)
+      ? copy('Required', 'Обязательное поле')
+      : null;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.host == null ? 'New host' : 'Edit host'),
+        title: Text(
+          widget.host == null
+              ? copy('New host', 'Новый хост')
+              : copy('Edit host', 'Изменить хост'),
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.check),
+            tooltip: copy('Save', 'Сохранить'),
             onPressed: _loadingSecrets || _loadError != null || _saving
                 ? null
                 : _save,
@@ -176,7 +194,7 @@ class _HostEditScreenState extends State<HostEditScreen> {
                   Text(_loadError!),
                   TextButton(
                     onPressed: _loadSecrets,
-                    child: const Text('Retry'),
+                    child: Text(copy('Retry', 'Повторить')),
                   ),
                 ],
               ),
@@ -184,132 +202,179 @@ class _HostEditScreenState extends State<HostEditScreen> {
           : Form(
               key: _form,
               child: AutofillGroup(
-                child: ListView(
+                child: SingleChildScrollView(
                   padding: const EdgeInsets.all(16),
-                  children: [
-                  TextFormField(
-                    controller: _label,
-                    decoration: const InputDecoration(
-                      labelText: 'Label (optional)',
-                    ),
-                  ),
-                  TextFormField(
-                    controller: _hostname,
-                    decoration: const InputDecoration(labelText: 'Host or IP'),
-                    keyboardType: TextInputType.url,
-                    autocorrect: false,
-                    validator: _required,
-                  ),
-                  TextFormField(
-                    controller: _port,
-                    decoration: const InputDecoration(labelText: 'Port'),
-                    keyboardType: TextInputType.number,
-                    validator: (v) {
-                      final p = int.tryParse(v ?? '');
-                      return (p == null || p < 1 || p > 65535)
-                          ? '1-65535'
-                          : null;
-                    },
-                  ),
-                  TextFormField(
-                    controller: _username,
-                    decoration: const InputDecoration(labelText: 'Username'),
-                    autocorrect: false,
-                    autofillHints: const [AutofillHints.username],
-                    validator: _required,
-                  ),
-                  const SizedBox(height: 16),
-                  SegmentedButton<AuthMethod>(
-                    segments: const [
-                      ButtonSegment(
-                        value: AuthMethod.password,
-                        label: Text('Password'),
-                      ),
-                      ButtonSegment(
-                        value: AuthMethod.key,
-                        label: Text('SSH key'),
-                      ),
-                    ],
-                    selected: {_auth},
-                    onSelectionChanged: (s) => setState(() => _auth = s.first),
-                  ),
-                  const SizedBox(height: 8),
-                  if (_auth == AuthMethod.password)
-                    TextFormField(
-                      controller: _password,
-                      obscureText: _obscure,
-                      autofillHints: const [AutofillHints.password],
-                      decoration: InputDecoration(
-                        labelText: 'Password',
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            _obscure ? Icons.visibility : Icons.visibility_off,
-                          ),
-                          onPressed: () => setState(() => _obscure = !_obscure),
-                        ),
-                      ),
-                    )
-                  else ...[
-                    TextFormField(
-                      controller: _privateKey,
-                      decoration: const InputDecoration(
-                        labelText: 'Private key (PEM / OpenSSH)',
-                        hintText: '-----BEGIN OPENSSH PRIVATE KEY-----',
-                      ),
-                      minLines: 4,
-                      maxLines: 10,
-                      autocorrect: false,
-                      style: const TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 12,
-                      ),
-                      validator: _validatePrivateKey,
-                    ),
-                    TextFormField(
-                      controller: _passphrase,
-                      obscureText: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Key passphrase (optional)',
-                      ),
-                    ),
-                  ],
-                  if (widget.host?.knownFingerprint != null) ...[
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Trusted host key',
-                                style: Theme.of(context).textTheme.labelMedium,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 580),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          TextFormField(
+                            controller: _label,
+                            decoration: InputDecoration(
+                              labelText: copy(
+                                'Label (optional)',
+                                'Название (необязательно)',
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                _resetFingerprint
-                                    ? 'Will be cleared on save'
-                                    : widget.host!.knownFingerprint!,
-                                style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            controller: _hostname,
+                            decoration: InputDecoration(
+                              labelText: copy('Host or IP', 'Хост или IP'),
+                            ),
+                            keyboardType: TextInputType.url,
+                            autocorrect: false,
+                            validator: _required,
+                          ),
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            controller: _port,
+                            decoration: InputDecoration(
+                              labelText: copy('Port', 'Порт'),
+                            ),
+                            keyboardType: TextInputType.number,
+                            validator: (v) {
+                              final p = int.tryParse(v ?? '');
+                              return (p == null || p < 1 || p > 65535)
+                                  ? '1-65535'
+                                  : null;
+                            },
+                          ),
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            controller: _username,
+                            decoration: InputDecoration(
+                              labelText: copy('Username', 'Имя пользователя'),
+                            ),
+                            autocorrect: false,
+                            autofillHints: const [AutofillHints.username],
+                            validator: _required,
+                          ),
+                          const SizedBox(height: 16),
+                          SegmentedButton<AuthMethod>(
+                            segments: [
+                              ButtonSegment(
+                                value: AuthMethod.password,
+                                label: Text(copy('Password', 'Пароль')),
+                              ),
+                              ButtonSegment(
+                                value: AuthMethod.key,
+                                label: Text(copy('SSH key', 'Ключ SSH')),
                               ),
                             ],
+                            selected: {_auth},
+                            onSelectionChanged: (s) =>
+                                setState(() => _auth = s.first),
                           ),
-                        ),
-                        TextButton(
-                          onPressed: _resetFingerprint
-                              ? null
-                              : () => setState(() => _resetFingerprint = true),
-                          child: const Text('Reset'),
-                        ),
-                      ],
+                          const SizedBox(height: 8),
+                          if (_auth == AuthMethod.password)
+                            TextFormField(
+                              controller: _password,
+                              obscureText: _obscure,
+                              autofillHints: const [AutofillHints.password],
+                              decoration: InputDecoration(
+                                labelText: copy('Password', 'Пароль'),
+                                suffixIcon: IconButton(
+                                  icon: Icon(
+                                    _obscure
+                                        ? Icons.visibility
+                                        : Icons.visibility_off,
+                                  ),
+                                  onPressed: () =>
+                                      setState(() => _obscure = !_obscure),
+                                ),
+                              ),
+                            )
+                          else ...[
+                            TextFormField(
+                              controller: _privateKey,
+                              decoration: InputDecoration(
+                                labelText: copy(
+                                  'Private key (PEM / OpenSSH)',
+                                  'Закрытый ключ (PEM / OpenSSH)',
+                                ),
+                                hintText: '-----BEGIN OPENSSH PRIVATE KEY-----',
+                              ),
+                              minLines: 4,
+                              maxLines: 10,
+                              autocorrect: false,
+                              style: const TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 12,
+                              ),
+                              validator: _validatePrivateKey,
+                            ),
+                            const SizedBox(height: 12),
+                            TextFormField(
+                              controller: _passphrase,
+                              obscureText: true,
+                              decoration: InputDecoration(
+                                labelText: copy(
+                                  'Key passphrase (optional)',
+                                  'Пароль ключа (необязательно)',
+                                ),
+                              ),
+                            ),
+                          ],
+                          if (widget.host?.knownFingerprint != null) ...[
+                            const SizedBox(height: 16),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        copy(
+                                          'Trusted host key',
+                                          'Доверенный ключ сервера',
+                                        ),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelMedium,
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        _resetFingerprint
+                                            ? copy(
+                                                'Will be cleared on save',
+                                                'Сбросится при сохранении',
+                                              )
+                                            : widget.host!.knownFingerprint!,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: _resetFingerprint
+                                      ? null
+                                      : () => setState(
+                                          () => _resetFingerprint = true,
+                                        ),
+                                  child: Text(copy('Reset', 'Сбросить')),
+                                ),
+                              ],
+                            ),
+                          ],
+                          const SizedBox(height: 16),
+                          Text(
+                            copy(
+                              'Passwords and keys are stored in the iOS Keychain / Android Keystore.',
+                              'Пароли и ключи защищены Связкой ключей iOS или хранилищем Android.',
+                            ),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
                     ),
-                  ],
-                  const SizedBox(height: 16),
-                  Text(
-                    'Passwords and keys are stored in the iOS Keychain / Android Keystore.',
-                    style: Theme.of(context).textTheme.bodySmall,
                   ),
-                ],
                 ),
               ),
             ),

@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/mac_profiles.dart';
+import '../widgets/host_action.dart';
+import '../widgets/finish.dart';
 import '../data/screen_store.dart';
 import '../models/host.dart';
 
@@ -62,7 +64,10 @@ class _MacScreenState extends State<MacScreen> with WidgetsBindingObserver {
         }
       }
     } catch (_) {
-      _error = 'Could not read Keychain.';
+      _error = copy(
+        'Could not read Keychain.',
+        'Не удалось прочитать Связку ключей.',
+      );
     }
     if (mounted) setState(() => _loading = false);
   }
@@ -112,7 +117,14 @@ class _MacScreenState extends State<MacScreen> with WidgetsBindingObserver {
         .catchError((Object _) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Could not update Keychain.')),
+              SnackBar(
+                content: Text(
+                  copy(
+                    'Could not update Keychain.',
+                    'Не удалось обновить Связку ключей.',
+                  ),
+                ),
+              ),
             );
           }
         });
@@ -135,17 +147,32 @@ class _MacScreenState extends State<MacScreen> with WidgetsBindingObserver {
         _remember = false;
         setState(() => _status = 'ready');
       } else if (status == 'authentication') {
-        _reset('Mac rejected sign-in. Check username, password, and Screen Sharing permissions.');
+        _reset(
+          copy(
+            'Mac rejected sign-in. Check username, password, and Screen Sharing permissions.',
+            'Mac отклонил вход. Проверьте имя, пароль и разрешение на общий экран.',
+          ),
+        );
       } else {
         setState(() {
           _status = 'error';
           _error = switch (status) {
-            'unreachable' =>
+            'unreachable' => copy(
               'Mac is unreachable. Check Tailscale and Screen Sharing.',
-            'unsupported' =>
+              'Mac недоступен. Проверьте Tailscale и «Общий экран».',
+            ),
+            'unsupported' => copy(
               'The server does not support Mac account sign-in (ARD).',
-            'timeout' => 'Mac did not send a screen frame in time.',
-            _ => 'Connection to Mac was closed.',
+              'Сервер не поддерживает вход под учётной записью Mac.',
+            ),
+            'timeout' => copy(
+              'Mac did not send a screen frame in time.',
+              'Mac не прислал изображение вовремя.',
+            ),
+            _ => copy(
+              'Connection to Mac was closed.',
+              'Соединение с Mac закрыто.',
+            ),
           };
         });
       }
@@ -181,7 +208,10 @@ class _MacScreenState extends State<MacScreen> with WidgetsBindingObserver {
       if (mounted && channel == _channel) {
         setState(() {
           _status = 'error';
-          _error = 'Could not open Screen Sharing.';
+          _error = copy(
+            'Could not open Screen Sharing.',
+            'Не удалось открыть общий экран.',
+          );
         });
       }
     }
@@ -192,7 +222,12 @@ class _MacScreenState extends State<MacScreen> with WidgetsBindingObserver {
     final username = _user.text.trim();
     final password = _password.text;
     if (username.isEmpty || password.isEmpty) {
-      setState(() => _error = 'Enter Mac username and password.');
+      setState(
+        () => _error = copy(
+          'Enter Mac username and password.',
+          'Введите имя пользователя и пароль Mac.',
+        ),
+      );
       return;
     }
     if (!_isPrivate) {
@@ -200,19 +235,27 @@ class _MacScreenState extends State<MacScreen> with WidgetsBindingObserver {
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Unencrypted VNC connection'),
+          title: Text(
+            copy(
+              'Unencrypted VNC connection',
+              'Незашифрованное подключение VNC',
+            ),
+          ),
           content: Text(
-            '${widget.host.hostname} does not look like a Tailscale or private network address. '
-            'VNC screen and keyboard traffic is unencrypted after login. Continue anyway?',
+            copy(
+              '${widget.host.hostname} does not look like a Tailscale or private network address. '
+                  'VNC screen and keyboard traffic is unencrypted after login. Continue anyway?',
+              '${widget.host.hostname} за пределами частной сети или Tailscale. После входа VNC не шифрует изображение и нажатия клавиш. Продолжить?',
+            ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
+              child: Text(copy('Cancel', 'Отмена')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Connect anyway'),
+              child: Text(copy('Connect anyway', 'Всё равно подключиться')),
             ),
           ],
         ),
@@ -231,217 +274,299 @@ class _MacScreenState extends State<MacScreen> with WidgetsBindingObserver {
   }
 
   Widget _sendKeyButton(String label, int keysym) => InkWell(
-        onTap: () => _channel?.invokeMethod<void>('key', {'code': keysym}),
-        child: Container(
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Text(
-            label,
-            style: const TextStyle(color: Colors.white, fontSize: 14),
-          ),
-        ),
-      );
+    onTap: () => _channel?.invokeMethod<void>('key', {'code': keysym}),
+    child: Container(
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Text(
+        label,
+        style: const TextStyle(color: Colors.white, fontSize: 14),
+      ),
+    ),
+  );
 
-  Widget _quickKeysBar() => SafeArea(
-        top: false,
-        child: Material(
-          color: const Color(0xFF1E1E1E),
-          child: SizedBox(
-            height: 44,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [
-                _sendKeyButton('Esc', 0xFF1B),
-                _sendKeyButton('Tab', 0xFF09),
-                _sendKeyButton('Cmd', 0xFFEB),
-                _sendKeyButton('Ctrl', 0xFFE3),
-                _sendKeyButton('Opt', 0xFFE9),
-                _sendKeyButton('↑', 0xFF52),
-                _sendKeyButton('↓', 0xFF54),
-                _sendKeyButton('←', 0xFF51),
-                _sendKeyButton('→', 0xFF53),
-              ],
-            ),
-          ),
+  bool _keys = false;
+  Widget _controls(BuildContext context) => SafeArea(
+    top: false,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AnimatedSize(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          child: _keys ? _quickKeysBar() : const SizedBox.shrink(),
         ),
-      );
-
-  Widget _form() => Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: AutofillGroup(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+        Padding(
+          padding: const EdgeInsets.all(6),
+          child: Material(
+            borderRadius: BorderRadius.circular(32),
+            color: const Color(0xff1d1e23),
+            child: IconTheme(
+              data: const IconThemeData(color: Colors.white),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    'Screen Sharing',
-                    style: Theme.of(context).textTheme.headlineSmall,
+                  IconButton(
+                    color: Colors.white,
+                    tooltip: copy('Keyboard', 'Клавиатура'),
+                    onPressed: () => _channel?.invokeMethod<void>('keyboard'),
+                    icon: const Icon(Icons.keyboard_outlined),
                   ),
-                  const SizedBox(height: 8),
-                  Text(widget.host.hostname),
-                  if (!_isPrivate) ...[
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.errorContainer,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        'Warning: VNC screen and keyboard traffic is unencrypted. '
-                        'Only connect over Tailscale, VPN, or a trusted local network.',
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.onErrorContainer,
-                        ),
-                      ),
+                  IconButton(
+                    color: Colors.white,
+                    tooltip: copy('Zoom', 'Масштаб'),
+                    onPressed: () => _channel?.invokeMethod<void>('zoom'),
+                    icon: const Icon(Icons.zoom_in),
+                  ),
+                  IconButton(
+                    color: Colors.white,
+                    tooltip: copy('Extra keys', 'Дополнительные клавиши'),
+                    isSelected: _keys,
+                    onPressed: () => setState(() => _keys = !_keys),
+                    icon: Icon(
+                      _keys ? Icons.expand_more : Icons.keyboard_command_key,
                     ),
-                  ],
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _user,
-                    autocorrect: false,
-                    autofillHints: const [AutofillHints.username],
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(labelText: 'Mac username'),
                   ),
-                  TextField(
-                    controller: _password,
-                    obscureText: true,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    autofillHints: const [AutofillHints.password],
-                    onSubmitted: (_) => _submit(),
-                    decoration: const InputDecoration(labelText: 'Mac password'),
-                  ),
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: _remember,
-                    title: const Text('Save in Keychain'),
-                    onChanged: (v) => setState(() => _remember = v ?? false),
-                  ),
-                  if (_error != null)
-                    Text(
-                      _error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: _submit,
-                    child: const Text('Sign in'),
+                  IconButton(
+                    color: Colors.white,
+                    tooltip: copy('Reconnect', 'Переподключиться'),
+                    onPressed: _connect,
+                    icon: const Icon(Icons.refresh),
                   ),
                 ],
               ),
             ),
           ),
         ),
-      );
+      ],
+    ),
+  );
+
+  Widget _quickKeysBar() => SafeArea(
+    top: false,
+    bottom: false,
+    child: Material(
+      color: const Color(0xFF1E1E1E),
+      child: SizedBox(
+        height: 44,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          children: [
+            _sendKeyButton('Esc', 0xFF1B),
+            _sendKeyButton('Tab', 0xFF09),
+            _sendKeyButton('Cmd', 0xFFEB),
+            _sendKeyButton('Ctrl', 0xFFE3),
+            _sendKeyButton('Opt', 0xFFE9),
+            _sendKeyButton('↑', 0xFF52),
+            _sendKeyButton('↓', 0xFF54),
+            _sendKeyButton('←', 0xFF51),
+            _sendKeyButton('→', 0xFF53),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _form() => Center(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: AutofillGroup(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                copy('Screen Sharing', 'Общий экран'),
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 8),
+              Text(widget.host.hostname),
+              if (!_isPrivate) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.errorContainer,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    copy(
+                      'Warning: VNC screen and keyboard traffic is unencrypted. '
+                          'Only connect over Tailscale, VPN, or a trusted local network.',
+                      'После входа VNC передаёт изображение и нажатия клавиш без шифрования. Используйте Tailscale, VPN или доверенную локальную сеть.',
+                    ),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onErrorContainer,
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              TextField(
+                controller: _user,
+                autocorrect: false,
+                autofillHints: const [AutofillHints.username],
+                textInputAction: TextInputAction.next,
+                decoration: InputDecoration(
+                  labelText: copy('Mac username', 'Имя пользователя Mac'),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _password,
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                autofillHints: const [AutofillHints.password],
+                onSubmitted: (_) => _submit(),
+                decoration: InputDecoration(
+                  labelText: copy('Mac password', 'Пароль Mac'),
+                ),
+              ),
+              const SizedBox(height: 12),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _remember,
+                title: Text(
+                  copy('Save in Keychain', 'Сохранить в Связке ключей'),
+                ),
+                onChanged: (v) => setState(() => _remember = v ?? false),
+              ),
+              if (_error != null)
+                Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              const SizedBox(height: 16),
+              HostAction(
+                onPressed: _submit,
+                icon: Icons.desktop_mac_outlined,
+                label: copy('Sign in', 'Войти'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
-          title: Text(widget.host.displayName),
-          actions: [
-            if (_status == 'ready')
-              IconButton(
-                tooltip: 'Keyboard',
-                icon: const Icon(Icons.keyboard),
-                onPressed: () => _channel?.invokeMethod<void>('keyboard'),
-              ),
-            if (_login != null)
-              PopupMenuButton<String>(
-                onSelected: (action) {
-                  if (action == 'retry') _connect();
-                  if (action == 'forget') _reset(null);
-                  if (action == 'help') {
-                    showDialog<void>(
-                      context: context,
-                      builder: (ctx) => AlertDialog(
-                        title: const Text('Controls'),
-                        content: const Text(
-                          'Tap to click. Two-finger tap for right-click. Hold and drag to move items. '
-                          'Two fingers to scroll. Pinch to zoom. One finger pans when zoomed.',
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(ctx),
-                            child: const Text('Got it'),
-                          ),
-                        ],
+    backgroundColor: _status == 'ready' ? Colors.black : null,
+    appBar: AppBar(
+      title: SessionTitle(widget.host.displayName, copy('Screen', 'Экран')),
+      actions: [
+        if (_login != null)
+          PopupMenuButton<String>(
+            onSelected: (action) {
+              if (action == 'retry') _connect();
+              if (action == 'forget') _reset(null);
+              if (action == 'help') {
+                showDialog<void>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: Text(copy('Controls', 'Управление')),
+                    content: Text(
+                      copy(
+                        'Tap to click. Two-finger tap for right-click. Hold and drag to move items. '
+                            'Two fingers to scroll. Pinch to zoom. One finger pans when zoomed.',
+                        'Касание — клик, двумя пальцами — правый клик. Удерживайте и ведите, чтобы перетащить. Два пальца — прокрутка, щипок — масштаб. Один палец сдвигает увеличенный экран.',
                       ),
-                    );
-                  }
-                },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'help', child: Text('Controls')),
-                  PopupMenuItem(value: 'retry', child: Text('Reconnect')),
-                  PopupMenuItem(
-                    value: 'forget',
-                    child: Text('Forget screen password'),
-                  ),
-                ],
-              ),
-          ],
-        ),
-        body: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (_loading)
-              const Center(child: CircularProgressIndicator())
-            else if (_login == null)
-              _form()
-            else
-              Column(
-                children: [
-                  Expanded(
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        UiKitView(
-                          viewType: 'ssh_client/screen',
-                          onPlatformViewCreated: _created,
-                          gestureRecognizers: {
-                            Factory<EagerGestureRecognizer>(
-                              EagerGestureRecognizer.new,
-                            ),
-                          },
-                        ),
-                        if (_status != 'ready')
-                          ColoredBox(
-                            color: Theme.of(context).colorScheme.surface,
-                            child: Center(
-                              child: _status == 'connecting'
-                                  ? const CircularProgressIndicator()
-                                  : Padding(
-                                      padding: const EdgeInsets.all(24),
-                                      child: Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            _error ?? '',
-                                            textAlign: TextAlign.center,
-                                          ),
-                                          const SizedBox(height: 12),
-                                          FilledButton(
-                                            onPressed: _connect,
-                                            child: const Text('Retry'),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                            ),
-                          ),
-                      ],
                     ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: Text(copy('Got it', 'Понятно')),
+                      ),
+                    ],
                   ),
-                  if (_status == 'ready') _quickKeysBar(),
-                ],
+                );
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: 'help',
+                child: Text(copy('Controls', 'Управление')),
               ),
-            if (_paused) const ColoredBox(color: Colors.black),
-          ],
-        ),
-      );
+              PopupMenuItem(
+                value: 'retry',
+                child: Text(copy('Reconnect', 'Переподключиться')),
+              ),
+              PopupMenuItem(
+                value: 'forget',
+                child: Text(
+                  copy('Forget screen password', 'Забыть пароль экрана'),
+                ),
+              ),
+            ],
+          ),
+      ],
+    ),
+    body: Stack(
+      fit: StackFit.expand,
+      children: [
+        if (_loading)
+          const Center(child: CircularProgressIndicator())
+        else if (_login == null)
+          _form()
+        else
+          Column(
+            children: [
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    UiKitView(
+                      viewType: 'ssh_client/screen',
+                      onPlatformViewCreated: _created,
+                      gestureRecognizers: {
+                        Factory<EagerGestureRecognizer>(
+                          EagerGestureRecognizer.new,
+                        ),
+                      },
+                    ),
+                    if (_status != 'ready')
+                      ColoredBox(
+                        color: Theme.of(context).colorScheme.surface,
+                        child: Center(
+                          child: _status == 'connecting'
+                              ? const CircularProgressIndicator(strokeWidth: 2)
+                              : Padding(
+                                  padding: const EdgeInsets.all(24),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        _error ?? '',
+                                        textAlign: TextAlign.center,
+                                      ),
+                                      const SizedBox(height: 12),
+                                      ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          maxWidth: 300,
+                                        ),
+                                        child: HostAction(
+                                          onPressed: _connect,
+                                          icon: Icons.refresh,
+                                          label: copy('Retry', 'Повторить'),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (_status == 'ready') _controls(context),
+            ],
+          ),
+        if (_paused) const ColoredBox(color: Colors.black),
+      ],
+    ),
+  );
 }

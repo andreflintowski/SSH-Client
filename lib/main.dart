@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'data/host_repository.dart';
 import 'screens/hosts_screen.dart';
+import 'widgets/finish.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,12 +23,8 @@ class SshApp extends StatelessWidget {
     return MaterialApp(
       title: 'SSH',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
-      darkTheme: ThemeData(
-        colorSchemeSeed: Colors.teal,
-        brightness: Brightness.dark,
-        useMaterial3: true,
-      ),
+      theme: finish(Brightness.light),
+      darkTheme: finish(Brightness.dark),
       home: HostsScreen(repo: repo),
     );
   }
