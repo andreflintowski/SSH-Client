@@ -33,11 +33,16 @@ permissions:
   actions: read
 
 jobs:
-  checks:
+  android:
     if: github.event_name != 'workflow_dispatch' || (!inputs.upload_testflight && !inputs.diagnose_only && inputs.signing_csr == '')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.47.7'
@@ -65,6 +70,12 @@ jobs:
           done
           test -f "$fixture/config.json"
           SSH_AUDIT_CONFIG="$fixture/config.json" flutter test --concurrency=1
+      - run: flutter build apk --release --build-number="$GITHUB_RUN_NUMBER"
+      - run: cp build/app/outputs/flutter-apk/app-release.apk SSH.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SSH-android
+          path: SSH.apk
 
   ios:
     if: github.event_name != 'workflow_dispatch' || (!inputs.upload_testflight && !inputs.diagnose_only && inputs.signing_csr == '')
@@ -304,7 +315,7 @@ jobs:
   # One fixed download page: github.com/<repo>/releases/latest
   release:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    needs: [checks, ios]
+    needs: [android, ios]
     runs-on: ubuntu-latest
     # Keep publishing ordered across pushes.
     concurrency:
@@ -315,12 +326,12 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: SSH-ios
+          merge-multiple: true
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create "build-${GITHUB_RUN_NUMBER}" SSH.ipa \
+          gh release create "build-${GITHUB_RUN_NUMBER}" SSH.apk SSH.ipa \
             --target "$GITHUB_SHA" --latest \
             --title "SSH (сборка ${GITHUB_RUN_NUMBER})" \
-            --notes "Для iPhone и iPad используйте TestFlight. SSH.ipa поставляется без подписи."
+            --notes "Android — SSH.apk. Для iPhone и iPad используйте TestFlight. SSH.ipa поставляется без подписи."
