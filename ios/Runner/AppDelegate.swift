@@ -53,7 +53,11 @@ import UniformTypeIdentifiers
       let file = try FileHandle(forReadingFrom: url)
       defer { try? file.close() }
       let data = try file.read(upToCount: 4097) ?? Data()
-      pickerReply?(data.count <= 4096 ? String(decoding: data, as: UTF8.self) : "")
+      if data.count <= 4096 {
+        pickerReply?(String(decoding: data, as: UTF8.self))
+      } else {
+        pickerReply?(FlutterError(code: "too_large", message: "Profile file exceeds 4 KB", details: nil))
+      }
     } catch {
       pickerReply?(FlutterError(code: "read", message: nil, details: nil))
     }

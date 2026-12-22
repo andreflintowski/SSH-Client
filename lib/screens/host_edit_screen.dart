@@ -29,6 +29,7 @@ class _HostEditScreenState extends State<HostEditScreen> {
   bool _obscure = true;
   bool _loadingSecrets = false;
   bool _saving = false;
+  bool _resetFingerprint = false;
   String? _loadError;
 
   @override
@@ -99,7 +100,10 @@ class _HostEditScreenState extends State<HostEditScreen> {
       auth: _auth,
       // A different server address means a different host key.
       knownFingerprint:
-          (old != null && old.hostname == hostname && old.port == port)
+          (!_resetFingerprint &&
+              old != null &&
+              old.hostname == hostname &&
+              old.port == port)
           ? old.knownFingerprint
           : null,
     );
@@ -133,6 +137,16 @@ class _HostEditScreenState extends State<HostEditScreen> {
       16,
       (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0'),
     ).join();
+  }
+
+  String? _validatePrivateKey(String? v) {
+    final trimmed = v?.trim() ?? '';
+    if (trimmed.isEmpty) return 'Required';
+    if (!trimmed.contains('-----BEGIN ') ||
+        !trimmed.contains('PRIVATE KEY-----')) {
+      return 'Enter a valid PEM or OpenSSH private key';
+    }
+    return null;
   }
 
   String? _required(String? v) =>
@@ -169,9 +183,10 @@ class _HostEditScreenState extends State<HostEditScreen> {
             )
           : Form(
               key: _form,
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
+              child: AutofillGroup(
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
                   TextFormField(
                     controller: _label,
                     decoration: const InputDecoration(
@@ -200,6 +215,7 @@ class _HostEditScreenState extends State<HostEditScreen> {
                     controller: _username,
                     decoration: const InputDecoration(labelText: 'Username'),
                     autocorrect: false,
+                    autofillHints: const [AutofillHints.username],
                     validator: _required,
                   ),
                   const SizedBox(height: 16),
@@ -222,6 +238,7 @@ class _HostEditScreenState extends State<HostEditScreen> {
                     TextFormField(
                       controller: _password,
                       obscureText: _obscure,
+                      autofillHints: const [AutofillHints.password],
                       decoration: InputDecoration(
                         labelText: 'Password',
                         suffixIcon: IconButton(
@@ -246,7 +263,7 @@ class _HostEditScreenState extends State<HostEditScreen> {
                         fontFamily: 'monospace',
                         fontSize: 12,
                       ),
-                      validator: _required,
+                      validator: _validatePrivateKey,
                     ),
                     TextFormField(
                       controller: _passphrase,
@@ -256,12 +273,44 @@ class _HostEditScreenState extends State<HostEditScreen> {
                       ),
                     ),
                   ],
+                  if (widget.host?.knownFingerprint != null) ...[
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Trusted host key',
+                                style: Theme.of(context).textTheme.labelMedium,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                _resetFingerprint
+                                    ? 'Will be cleared on save'
+                                    : widget.host!.knownFingerprint!,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: _resetFingerprint
+                              ? null
+                              : () => setState(() => _resetFingerprint = true),
+                          child: const Text('Reset'),
+                        ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   Text(
                     'Passwords and keys are stored in the iOS Keychain / Android Keystore.',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
+                ),
               ),
             ),
     );

@@ -7,6 +7,8 @@ on:
   push:
     paths: [.github/workflows/testers.yml]
 
+permissions: {}
+
 jobs:
   testers:
     runs-on: ubuntu-latest
@@ -111,12 +113,13 @@ jobs:
               for t in testers:
                   ta = t["attributes"]
                   print(f"::notice::Internal group (all builds: {ga.get('hasAccessToAllBuilds')}) tester state={ta.get('state')}")
-                  # Re-send the TestFlight invite email.
-                  try:
-                      call("POST", "/betaTesterInvitations", {"data": {"type": "betaTesterInvitations", "relationships": {
-                          "app": {"data": {"type": "apps", "id": app}},
-                          "betaTester": {"data": {"type": "betaTesters", "id": t["id"]}}}}})
-                      print("::notice::Sent invite")
-                  except SystemExit:
-                      pass
+                  # Re-send the TestFlight invite email only if not yet accepted/installed.
+                  if ta.get("state") not in ("ACCEPTED", "INSTALLED"):
+                      try:
+                          call("POST", "/betaTesterInvitations", {"data": {"type": "betaTesterInvitations", "relationships": {
+                              "app": {"data": {"type": "apps", "id": app}},
+                              "betaTester": {"data": {"type": "betaTesters", "id": t["id"]}}}}})
+                          print("::notice::Sent invite")
+                      except SystemExit:
+                          pass
           PY

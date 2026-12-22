@@ -53,6 +53,14 @@ final class MacSession: NSObject, FlutterPlatformView, VNCConnectionDelegate {
                 self.start(host: host, username: username, password: password)
             case "stop": self.stop()
             case "keyboard": self.canvas.toggleKeyboard()
+            case "key":
+                guard let args = call.arguments as? [String: Any],
+                      let code = args["code"] as? Int,
+                      code >= 0, code <= Int(UInt32.max) else {
+                    reply(FlutterError(code: "invalid", message: nil, details: nil))
+                    return
+                }
+                self.canvas.sendKey(VNCKeyCode(UInt32(code)))
             default: reply(FlutterMethodNotImplemented); return
             }
             reply(nil)
@@ -90,7 +98,13 @@ final class MacSession: NSObject, FlutterPlatformView, VNCConnectionDelegate {
         requestedARD = false
         ready = false
         pendingImage = false
-        canvas.clear()
+        if Thread.isMainThread {
+            canvas.clear()
+        } else {
+            DispatchQueue.main.async { [canvas] in
+                canvas.clear()
+            }
+        }
         old?.delegate = nil
         old?.disconnect()
     }
@@ -172,6 +186,8 @@ private final class MacCanvas: UIScrollView, UIScrollViewDelegate, UIGestureReco
         panGestureRecognizer.maximumNumberOfTouches = 1
         addSubview(desktop)
         let tap = UITapGestureRecognizer(target: self, action: #selector(click))
+        let rightTap = UITapGestureRecognizer(target: self, action: #selector(rightClick))
+        rightTap.numberOfTouchesRequired = 2
         let hold = UILongPressGestureRecognizer(target: self, action: #selector(dragRemote))
         hold.minimumPressDuration = 0.35
         let scroll = UIPanGestureRecognizer(target: self, action: #selector(wheel))
@@ -179,6 +195,7 @@ private final class MacCanvas: UIScrollView, UIScrollViewDelegate, UIGestureReco
         scroll.maximumNumberOfTouches = 2
         scroll.delegate = self
         addGestureRecognizer(tap)
+        addGestureRecognizer(rightTap)
         addGestureRecognizer(hold)
         addGestureRecognizer(scroll)
     }
@@ -229,27 +246,45 @@ private final class MacCanvas: UIScrollView, UIScrollViewDelegate, UIGestureReco
         viewport = .zero
     }
 
+    private func clamped(_ p: CGPoint) -> (UInt16, UInt16)? {
+        guard desktop.bounds.width > 0, desktop.bounds.height > 0, desktop.bounds.contains(p) else { return nil }
+        let x = max(0, min(Int(p.x), Int(UInt16.max)))
+        let y = max(0, min(Int(p.y), Int(UInt16.max)))
+        return (UInt16(x), UInt16(y))
+    }
+
     @objc private func click(_ sender: UITapGestureRecognizer) {
-        let p = sender.location(in: desktop)
-        guard desktop.bounds.contains(p) else { return }
-        client?.mouseButtonDown(.left, x: UInt16(p.x), y: UInt16(p.y))
-        client?.mouseButtonUp(.left, x: UInt16(p.x), y: UInt16(p.y))
+        guard let (x, y) = clamped(sender.location(in: desktop)) else { return }
+        client?.mouseButtonDown(.left, x: x, y: y)
+        client?.mouseButtonUp(.left, x: x, y: y)
+    }
+
+    @objc private func rightClick(_ sender: UITapGestureRecognizer) {
+        guard let (x, y) = clamped(sender.location(in: desktop)) else { return }
+        client?.mouseButtonDown(.right, x: x, y: y)
+        client?.mouseButtonUp(.right, x: x, y: y)
     }
 
     private func releaseMouse() {
-        client?.mouseButtonUp(.left, x: UInt16(lastPoint.x), y: UInt16(lastPoint.y))
+        if let (x, y) = clamped(lastPoint) {
+            client?.mouseButtonUp(.left, x: x, y: y)
+        } else {
+            let x = UInt16(max(0, min(Int(lastPoint.x), Int(UInt16.max))))
+            let y = UInt16(max(0, min(Int(lastPoint.y), Int(UInt16.max))))
+            client?.mouseButtonUp(.left, x: x, y: y)
+        }
         draggingRemote = false
     }
 
     @objc private func dragRemote(_ sender: UILongPressGestureRecognizer) {
         let p = sender.location(in: desktop)
-        if desktop.bounds.contains(p) {
+        if let (x, y) = clamped(p) {
             lastPoint = p
             if sender.state == .began {
                 draggingRemote = true
-                client?.mouseButtonDown(.left, x: UInt16(p.x), y: UInt16(p.y))
+                client?.mouseButtonDown(.left, x: x, y: y)
             } else if draggingRemote && sender.state == .changed {
-                client?.mouseMove(x: UInt16(p.x), y: UInt16(p.y))
+                client?.mouseMove(x: x, y: y)
             }
         }
         if draggingRemote && [.ended, .failed, .cancelled].contains(sender.state) { releaseMouse() }
@@ -268,9 +303,8 @@ private final class MacCanvas: UIScrollView, UIScrollViewDelegate, UIGestureReco
         if sender.state == .began { accumulator = 0 }
         accumulator += sender.translation(in: self).y
         sender.setTranslation(.zero, in: self)
-        let p = sender.location(in: desktop)
-        guard desktop.bounds.contains(p), abs(accumulator) >= 18 else { return }
-        client?.mouseWheel(accumulator < 0 ? .down : .up, x: UInt16(p.x), y: UInt16(p.y),
+        guard let (x, y) = clamped(sender.location(in: desktop)), abs(accumulator) >= 18 else { return }
+        client?.mouseWheel(accumulator < 0 ? .down : .up, x: x, y: y,
                            steps: UInt32(min(8, abs(accumulator) / 18)))
         accumulator.formTruncatingRemainder(dividingBy: 18)
     }
@@ -296,6 +330,10 @@ private final class MacCanvas: UIScrollView, UIScrollViewDelegate, UIGestureReco
             default: send(VNCKeyCode(0x01000000 | scalar.value))
             }
         }
+    }
+
+    func sendKey(_ key: VNCKeyCode) {
+        send(key)
     }
 
     private func send(_ key: VNCKeyCode) {

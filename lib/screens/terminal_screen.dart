@@ -36,7 +36,18 @@ class _TerminalScreenState extends State<TerminalScreen> {
       _startError = null;
     });
     try {
-      final host = widget.repo.hosts.firstWhere((h) => h.id == widget.host.id);
+      final host = widget.repo.hosts
+          .where((h) => h.id == widget.host.id)
+          .firstOrNull;
+      if (host == null) {
+        if (mounted && attempt == _attempt) {
+          setState(() {
+            _starting = false;
+            _startError = 'This host was deleted.';
+          });
+        }
+        return;
+      }
       final secrets = await widget.repo.secrets
           .read(host.id)
           .timeout(widget.repo.storageTimeout);
@@ -117,7 +128,13 @@ class _TerminalScreenState extends State<TerminalScreen> {
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
-        title: Text(widget.host.displayName),
+        title: Text(
+          widget.repo.hosts
+                  .where((h) => h.id == widget.host.id)
+                  .firstOrNull
+                  ?.displayName ??
+              widget.host.displayName,
+        ),
         actions: [
           if (_startError != null)
             IconButton(
@@ -144,7 +161,10 @@ class _TerminalScreenState extends State<TerminalScreen> {
           ? Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text(_startError!),
+                child: Text(
+                  _startError!,
+                  style: const TextStyle(color: Colors.white),
+                ),
               ),
             )
           : session == null

@@ -26,7 +26,7 @@ class HostsScreen extends StatelessWidget {
             TextButton.icon(
               onPressed: () => _import(context),
               icon: const Icon(Icons.file_open_outlined),
-              label: const Text('Импорт'),
+              label: const Text('Import'),
             ),
         ],
       ),
@@ -81,7 +81,7 @@ class HostsScreen extends StatelessWidget {
                       ? h.hostname
                       : '${h.username}@${h.hostname}:${h.port}',
                 ),
-                onTap: Platform.isIOS && h.username.isEmpty
+                onTap: h.username.isEmpty
                     ? () => _edit(context, h)
                     : () => Navigator.of(context).push(
                         MaterialPageRoute(
@@ -120,16 +120,19 @@ class HostsScreen extends StatelessWidget {
                                 ? () => _edit(context, h)
                                 : tile.onTap,
                             icon: const Icon(Icons.terminal),
-                            label: const Text('Терминал'),
+                            label: const Text('Terminal'),
                           ),
                           FilledButton.icon(
                             onPressed: () => Navigator.of(context).push(
                               MaterialPageRoute(
-                                builder: (_) => MacScreen(host: h),
+                                builder: (_) => MacScreen(
+                                  host: h,
+                                  screenStore: repo.screenStore,
+                                ),
                               ),
                             ),
                             icon: const Icon(Icons.desktop_mac),
-                            label: const Text('Экран'),
+                            label: const Text('Screen'),
                           ),
                         ],
                       ),
@@ -151,9 +154,9 @@ class HostsScreen extends StatelessWidget {
           .invokeMethod<String>('pick');
       if (source == null) return;
       await repo.importMacs(source);
-      message = 'Профили Mac доступны. Существующие подключения сохранены.';
+      message = 'Mac profiles imported. Existing connections were preserved.';
     } catch (_) {
-      message = 'Не удалось импортировать. Проверьте файл и совпадения имён.';
+      message = 'Could not import profiles. Check the file format and host names.';
     }
     if (context.mounted) {
       ScaffoldMessenger.of(context)

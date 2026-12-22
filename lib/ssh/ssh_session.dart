@@ -70,12 +70,26 @@ class SshSession extends ChangeNotifier {
         return;
       }
       _socket = socket;
+      var triedKeyboardInteractive = false;
       final client = SSHClient(
         socket,
         username: host.username,
         onVerifyHostKey: _verifyHostKey,
-        onPasswordRequest: () => secrets.password ?? '',
+        onPasswordRequest: host.auth == AuthMethod.password
+            ? () => secrets.password ?? ''
+            : null,
+        onUserInfoRequest: host.auth == AuthMethod.password
+            ? (request) {
+                if (request.prompts.isEmpty) return const <String>[];
+                if (triedKeyboardInteractive || request.prompts.length != 1) {
+                  return null;
+                }
+                triedKeyboardInteractive = true;
+                return [secrets.password ?? ''];
+              }
+            : null,
         identities: identities,
+        keepAliveInterval: const Duration(seconds: 15),
       );
       _client = client;
       final shell = await client.shell(
