@@ -10,6 +10,7 @@ import '../widgets/host_action.dart';
 import '../widgets/finish.dart';
 import '../data/screen_store.dart';
 import '../models/host.dart';
+import 'screen_warmup.dart';
 
 class MacScreen extends StatefulWidget {
   final Host host;
@@ -26,11 +27,15 @@ class MacScreen extends StatefulWidget {
 }
 
 class _MacScreenState extends State<MacScreen> with WidgetsBindingObserver {
+  // Local only. Include canvas/Keychain preparation on automatic sign-in,
+  // but never count time spent typing a password or waiting in background.
+  final _firstFrame = Stopwatch()..start();
   final _user = TextEditingController();
   final _password = TextEditingController();
   MethodChannel? _channel;
   ScreenLogin? _login;
   bool _remember = false;
+  bool _savedLogin = false;
   bool _paused = false;
   bool _loading = true;
   bool _confirmingInsecure = false;
@@ -56,6 +61,7 @@ class _MacScreenState extends State<MacScreen> with WidgetsBindingObserver {
         _user.text = login.username;
         if (_isPrivate) {
           _login = login;
+          _savedLogin = true;
           _status = 'connecting';
         } else {
           // Do not auto-connect over unencrypted VNC to a non-private host.
@@ -69,7 +75,15 @@ class _MacScreenState extends State<MacScreen> with WidgetsBindingObserver {
         'Не удалось прочитать Связку ключей.',
       );
     }
-    if (mounted) setState(() => _loading = false);
+    if (!mounted) return;
+    setState(() => _loading = false);
+    if (_login != null) {
+      unawaited(_connect());
+    } else {
+      _firstFrame.stop();
+      _channel?.setMethodCallHandler(null);
+      _channel = null;
+    }
   }
 
   @override
@@ -88,6 +102,7 @@ class _MacScreenState extends State<MacScreen> with WidgetsBindingObserver {
       setState(() => _paused = false);
       if (_login != null && _status != 'error') _connect();
     } else if (state != AppLifecycleState.resumed && !_paused) {
+      _firstFrame.stop();
       setState(() => _paused = true);
       _channel?.invokeMethod<void>('stop');
       // Consent to unencrypted traffic covers only the foreground session.
@@ -112,6 +127,7 @@ class _MacScreenState extends State<MacScreen> with WidgetsBindingObserver {
             await store.forget(host.id);
           } else {
             await store.save(host, login);
+            await ScreenWarmup.remember(host);
           }
         })
         .catchError((Object _) {
@@ -131,7 +147,7 @@ class _MacScreenState extends State<MacScreen> with WidgetsBindingObserver {
   }
 
   void _created(int id) {
-    if (!mounted || _login == null) return;
+    if (!mounted || (!_loading && _login == null)) return;
     final channel = MethodChannel('ssh_client/screen/$id');
     _channel = channel;
     channel.setMethodCallHandler((call) async {
@@ -143,7 +159,12 @@ class _MacScreenState extends State<MacScreen> with WidgetsBindingObserver {
       }
       final status = call.arguments as String;
       if (status == 'ready') {
-        if (_remember) _save(_login);
+        _firstFrame.stop();
+        if (_remember) {
+          _save(_login);
+        } else if (_savedLogin) {
+          unawaited(ScreenWarmup.remember(widget.host));
+        }
         _remember = false;
         setState(() => _status = 'ready');
       } else if (status == 'authentication') {
@@ -187,6 +208,7 @@ class _MacScreenState extends State<MacScreen> with WidgetsBindingObserver {
     _save(null);
     setState(() {
       _login = null;
+      _savedLogin = false;
       _status = 'login';
       _error = error;
       _remember = false;
@@ -197,6 +219,11 @@ class _MacScreenState extends State<MacScreen> with WidgetsBindingObserver {
     final login = _login;
     final channel = _channel;
     if (_paused || login == null || channel == null) return;
+    if (!_firstFrame.isRunning || _status != 'connecting') {
+      _firstFrame
+        ..reset()
+        ..start();
+    }
     setState(() => _status = 'connecting');
     try {
       await channel.invokeMethod<void>('connect', {
@@ -264,6 +291,9 @@ class _MacScreenState extends State<MacScreen> with WidgetsBindingObserver {
       if (ok != true || !mounted) return;
     }
     if (!mounted) return;
+    _firstFrame
+      ..reset()
+      ..start();
     FocusScope.of(context).unfocus();
     setState(() {
       _login = (username: username, password: password);
@@ -465,16 +495,22 @@ class _MacScreenState extends State<MacScreen> with WidgetsBindingObserver {
               if (action == 'retry') _connect();
               if (action == 'forget') _reset(null);
               if (action == 'help') {
+                final ms = _firstFrame.elapsedMilliseconds;
+                final timing = _status == 'ready' && !_paused
+                    ? '\n\n${copy("First frame in $ms ms", "Первый кадр за $ms мс")}'
+                    : '';
                 showDialog<void>(
                   context: context,
                   builder: (ctx) => AlertDialog(
+                    scrollable: true,
                     title: Text(copy('Controls', 'Управление')),
                     content: Text(
                       copy(
-                        'Tap to click. Two-finger tap for right-click. Hold and drag to move items. '
-                            'Two fingers to scroll. Pinch to zoom. One finger pans when zoomed.',
-                        'Касание — клик, двумя пальцами — правый клик. Удерживайте и ведите, чтобы перетащить. Два пальца — прокрутка, щипок — масштаб. Один палец сдвигает увеличенный экран.',
-                      ),
+                            'Tap to click. Two-finger tap for right-click. Hold and drag to move items. '
+                                'Two fingers to scroll. Pinch to zoom. One finger pans when zoomed.',
+                            'Касание — клик, двумя пальцами — правый клик. Удерживайте и ведите, чтобы перетащить. Два пальца — прокрутка, щипок — масштаб. Один палец сдвигает увеличенный экран.',
+                          ) +
+                          timing,
                     ),
                     actions: [
                       TextButton(
@@ -508,9 +544,11 @@ class _MacScreenState extends State<MacScreen> with WidgetsBindingObserver {
     body: Stack(
       fit: StackFit.expand,
       children: [
-        if (_loading)
+        // Create the native canvas in parallel with the Keychain lookup.
+        // No connection is sent until both the view and a login are ready.
+        if (_loading && !_isPrivate)
           const Center(child: CircularProgressIndicator())
-        else if (_login == null)
+        else if (!_loading && _login == null)
           _form()
         else
           Column(
@@ -532,7 +570,7 @@ class _MacScreenState extends State<MacScreen> with WidgetsBindingObserver {
                       ColoredBox(
                         color: Theme.of(context).colorScheme.surface,
                         child: Center(
-                          child: _status == 'connecting'
+                          child: _loading || _status == 'connecting'
                               ? const CircularProgressIndicator(strokeWidth: 2)
                               : Padding(
                                   padding: const EdgeInsets.all(24),

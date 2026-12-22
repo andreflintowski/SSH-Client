@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/host_repository.dart';
 import '../models/host.dart';
 import '../screen/mac_screen.dart';
+import '../screen/screen_warmup.dart';
 import '../widgets/finish.dart';
 import '../widgets/host_action.dart';
 import 'host_edit_screen.dart';
@@ -16,12 +19,52 @@ class HostsScreen extends StatefulWidget {
   State<HostsScreen> createState() => _HostsScreenState();
 }
 
-class _HostsScreenState extends State<HostsScreen> {
+class _HostsScreenState extends State<HostsScreen> with WidgetsBindingObserver {
   HostRepository get repo => widget.repo;
   final search = TextEditingController();
   String query = '';
+  final _warmup = ScreenWarmup();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    repo.addListener(_hostsChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _prepareScreen());
+  }
+
+  void _hostsChanged() {
+    _warmup.cancel();
+    _prepareScreen();
+  }
+
+  void _prepareScreen() {
+    if (!mounted ||
+        repo.isLoading ||
+        repo.loadError != null ||
+        repo.hosts.isEmpty ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
+        Theme.of(context).platform != TargetPlatform.iOS ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    unawaited(_warmup.start(repo.hosts));
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _prepareScreen();
+    } else {
+      _warmup.cancel();
+    }
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    repo.removeListener(_hostsChanged);
+    _warmup.cancel();
     search.dispose();
     super.dispose();
   }
@@ -242,6 +285,7 @@ class _HostsScreenState extends State<HostsScreen> {
 
   Widget _card(Host h, bool ios, int row, ThemeData theme) {
     void terminal() {
+      _warmup.cancel();
       if (h.username.isEmpty) {
         _edit(context, h);
         return;
@@ -395,12 +439,17 @@ class _HostsScreenState extends State<HostsScreen> {
                       label: copy('Screen', 'Экран'),
                       icon: Icons.desktop_mac_outlined,
                       inline: true,
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              MacScreen(host: h, screenStore: repo.screenStore),
-                        ),
-                      ),
+                      onPressed: () {
+                        _warmup.cancel();
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => MacScreen(
+                              host: h,
+                              screenStore: repo.screenStore,
+                            ),
+                          ),
+                        );
+                      },
                     ),
                 ];
                 if (!ios) return actions.first;
