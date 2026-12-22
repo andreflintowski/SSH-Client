@@ -53,6 +53,7 @@ final class MacSession: NSObject, FlutterPlatformView, VNCConnectionDelegate {
                 self.start(host: host, username: username, password: password)
             case "stop": self.stop()
             case "keyboard": self.canvas.toggleKeyboard()
+            case "zoom": self.canvas.toggleZoom()
             case "key":
                 guard let args = call.arguments as? [String: Any],
                       let code = args["code"] as? Int,
@@ -315,6 +316,12 @@ private final class MacCanvas: UIScrollView, UIScrollViewDelegate, UIGestureReco
     var autocapitalizationType: UITextAutocapitalizationType = .none
     var smartQuotesType: UITextSmartQuotesType = .no
     var smartDashesType: UITextSmartDashesType = .no
+
+    func toggleZoom() {
+        let fit = minimumZoomScale
+        let target = zoomScale > fit + 0.01 ? fit : min(maximumZoomScale, fit * 2.5)
+        setZoomScale(target, animated: !UIAccessibility.isReduceMotionEnabled)
+    }
 
     func toggleKeyboard() {
         if isFirstResponder { resignFirstResponder() } else { becomeFirstResponder() }

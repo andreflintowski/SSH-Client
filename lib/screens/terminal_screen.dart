@@ -5,6 +5,7 @@ import '../data/host_repository.dart';
 import '../models/host.dart';
 import '../ssh/ssh_session.dart';
 import '../widgets/extra_keys_bar.dart';
+import '../widgets/finish.dart';
 
 class TerminalScreen extends StatefulWidget {
   final HostRepository repo;
@@ -43,7 +44,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
         if (mounted && attempt == _attempt) {
           setState(() {
             _starting = false;
-            _startError = 'This host was deleted.';
+            _startError = copy('This host was deleted.', 'Хост удалён.');
           });
         }
         return;
@@ -67,7 +68,10 @@ class _TerminalScreenState extends State<TerminalScreen> {
       if (mounted && attempt == _attempt) {
         setState(() {
           _starting = false;
-          _startError = 'Could not read saved credentials. Unlock your device and try reconnecting.';
+          _startError = copy(
+            'Could not read saved credentials. Unlock your device and try reconnecting.',
+            'Разблокируйте устройство и повторите подключение.',
+          );
         });
       }
     }
@@ -84,23 +88,37 @@ class _TerminalScreenState extends State<TerminalScreen> {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        title: Text(changed ? 'Host key CHANGED' : 'Unknown host'),
+        title: Text(
+          changed
+              ? copy('Host key CHANGED', 'Ключ хоста ИЗМЕНИЛСЯ')
+              : copy('Unknown host', 'Новый хост'),
+        ),
         content: SelectableText(
           changed
-              ? 'The server key differs from the saved one. This may be an '
-                    'attack (MITM) or a reinstalled server.\n\n'
-                    'Old: $previous\nNew ($type): $fingerprint'
-              : 'First connection to ${_session?.host.hostname ?? widget.host.hostname}.\n\n'
-                    '$type\n$fingerprint\n\nTrust this key?',
+              ? copy(
+                  'The server key differs from the saved one. This may be an '
+                      'attack (MITM) or a reinstalled server.\n\n'
+                      'Old: $previous\nNew ($type): $fingerprint',
+                  'Ключ отличается от сохранённого. Возможна атака с подменой сервера или переустановка системы.\n\nСтарый ключ — $previous\nНовый ($type) — $fingerprint',
+                )
+              : copy(
+                  'First connection to ${_session?.host.hostname ?? widget.host.hostname}.\n\n'
+                      '$type\n$fingerprint\n\nTrust this key?',
+                  'Первое подключение к ${_session?.host.hostname ?? widget.host.hostname}.\n\n$type\n$fingerprint\n\nДоверять этому ключу?',
+                ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(copy('Cancel', 'Отмена')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(changed ? 'Trust new key' : 'Trust'),
+            child: Text(
+              changed
+                  ? copy('Trust new key', 'Доверять новому ключу')
+                  : copy('Trust', 'Доверять'),
+            ),
           ),
         ],
       ),
@@ -128,18 +146,19 @@ class _TerminalScreenState extends State<TerminalScreen> {
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
-        title: Text(
+        title: SessionTitle(
           widget.repo.hosts
                   .where((h) => h.id == widget.host.id)
                   .firstOrNull
                   ?.displayName ??
               widget.host.displayName,
+          'SSH',
         ),
         actions: [
           if (_startError != null)
             IconButton(
               icon: const Icon(Icons.refresh),
-              tooltip: 'Reconnect',
+              tooltip: copy('Reconnect', 'Переподключиться'),
               onPressed: _reconnect,
             ),
           if (session != null)
@@ -149,7 +168,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
                   ? const SizedBox.shrink()
                   : IconButton(
                       icon: const Icon(Icons.refresh),
-                      tooltip: 'Reconnect',
+                      tooltip: copy('Reconnect', 'Переподключиться'),
                       onPressed: session.state == SessionState.connecting
                           ? null
                           : _reconnect,
