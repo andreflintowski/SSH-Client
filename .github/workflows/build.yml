@@ -155,7 +155,10 @@ jobs:
         name: Check Apple key
         run: |
           # Reports only the shape of the secrets and the API status, never their values.
-          python3 -m pip install --quiet --break-system-packages 'pyjwt>=2.8,<3' 'cryptography>=42,<47'
+          python3 -m venv "$RUNNER_TEMP/ssh-signing"
+          export PATH="$RUNNER_TEMP/ssh-signing/bin:$PATH"
+          echo "$RUNNER_TEMP/ssh-signing/bin" >> "$GITHUB_PATH"
+          python3 -m pip install --quiet 'pyjwt>=2.8,<3' 'cryptography>=42,<47'
           python3 - <<'PY'
           import os, re, time, urllib.request, urllib.error, jwt
           kid, iss, p8 = os.environ["KEY_ID"].strip(), os.environ["ISSUER_ID"].strip(), os.environ["KEY_P8"]
