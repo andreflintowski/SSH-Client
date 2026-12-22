@@ -46,6 +46,20 @@ void main() {
         find.text('Screen'),
         platform == TargetPlatform.iOS ? findsNWidgets(2) : findsNothing,
       );
+      final terminal = tester.getRect(
+        find.widgetWithText(TextButton, 'Terminal').first,
+      );
+      expect(terminal.height, greaterThanOrEqualTo(58));
+      if (platform == TargetPlatform.iOS) {
+        final screen = tester.getRect(
+          find.widgetWithText(TextButton, 'Screen').first,
+        );
+        expect(screen.top, terminal.top);
+        expect(screen.width, terminal.width);
+        expect(screen.left - terminal.right, 1);
+      } else {
+        expect(terminal.width, greaterThan(250));
+      }
       await tester.enterText(find.byType(TextField), 'AIR');
       await tester.pumpAndSettle();
       expect(find.text('Mac mini'), findsNothing);

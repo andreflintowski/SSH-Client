@@ -278,11 +278,11 @@ class _HostsScreenState extends State<HostsScreen> {
           side: BorderSide(color: theme.colorScheme.outlineVariant),
         ),
         clipBehavior: Clip.antiAlias,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
-          child: Column(
-            children: [
-              Row(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              child: Row(
                 children: [
                   Expanded(
                     child: InkWell(
@@ -376,44 +376,54 @@ class _HostsScreenState extends State<HostsScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
-              LayoutBuilder(
-                builder: (ctx, c) {
-                  final vertical =
-                      c.maxWidth < 280 ||
-                      MediaQuery.textScalerOf(ctx).scale(15) > 18;
-                  final actions = [
+            ),
+            Divider(height: 1, color: theme.colorScheme.outlineVariant),
+            LayoutBuilder(
+              builder: (ctx, c) {
+                final vertical =
+                    c.maxWidth < 280 ||
+                    MediaQuery.textScalerOf(ctx).scale(15) > 18;
+                final actions = [
+                  HostAction(
+                    label: copy('Terminal', 'Терминал'),
+                    icon: Icons.terminal,
+                    inline: true,
+                    onPressed: terminal,
+                  ),
+                  if (ios)
                     HostAction(
-                      label: copy('Terminal', 'Терминал'),
-                      icon: Icons.terminal,
-                      secondary: ios,
-                      onPressed: terminal,
-                    ),
-                    if (ios)
-                      HostAction(
-                        label: copy('Screen', 'Экран'),
-                        icon: Icons.desktop_mac_outlined,
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => MacScreen(
-                              host: h,
-                              screenStore: repo.screenStore,
-                            ),
-                          ),
+                      label: copy('Screen', 'Экран'),
+                      icon: Icons.desktop_mac_outlined,
+                      inline: true,
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              MacScreen(host: h, screenStore: repo.screenStore),
                         ),
                       ),
-                  ];
-                  if (vertical) return Column(spacing: 10, children: actions);
-                  return Row(
-                    spacing: 10,
+                    ),
+                ];
+                if (!ios) return actions.first;
+                final color = theme.colorScheme.outlineVariant;
+                if (vertical) {
+                  return Column(
                     children: [
-                      for (final button in actions) Expanded(child: button),
+                      actions.first,
+                      Divider(height: 1, color: color),
+                      actions.last,
                     ],
                   );
-                },
-              ),
-            ],
-          ),
+                }
+                return Row(
+                  children: [
+                    Expanded(child: actions.first),
+                    Container(width: 1, height: 23, color: color),
+                    Expanded(child: actions.last),
+                  ],
+                );
+              },
+            ),
+          ],
         ),
       ),
     );
