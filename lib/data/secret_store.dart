@@ -2,11 +2,13 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../models/host.dart';
 
-/// Wraps iOS Keychain / Android Keystore (via EncryptedSharedPreferences).
+/// Wraps iOS Keychain / Android Keystore (AES-GCM + RSA OAEP).
 class SecretStore {
   static const _storage = FlutterSecureStorage(
     aOptions: AndroidOptions(),
-    iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock_this_device),
+    iOptions: IOSOptions(
+      accessibility: KeychainAccessibility.unlocked_this_device,
+    ),
   );
 
   String _key(String hostId, String field) => 'host.$hostId.$field';

@@ -1,15 +1,19 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/host.dart';
+import 'mac_profiles.dart';
+import 'screen_store.dart';
 import 'secret_store.dart';
 
 /// Host metadata stays in hosts.v1; credentials stay in the existing Keychain keys.
 class HostRepository extends ChangeNotifier {
   static const _prefsKey = 'hosts.v1';
   final SecretStore secrets;
+  final ScreenStore screenStore;
   final Duration storageTimeout;
   final Future<SharedPreferences> Function() _preferences;
   List<Host> _hosts = [];
@@ -19,9 +23,11 @@ class HostRepository extends ChangeNotifier {
 
   HostRepository({
     SecretStore? secrets,
+    ScreenStore? screenStore,
     Future<SharedPreferences> Function()? preferences,
     this.storageTimeout = const Duration(seconds: 10),
   }) : secrets = secrets ?? SecretStore(),
+       screenStore = screenStore ?? const ScreenStore(),
        _preferences = preferences ?? SharedPreferences.getInstance;
 
   List<Host> get hosts => List.unmodifiable(_hosts);
@@ -80,6 +86,9 @@ class HostRepository extends ChangeNotifier {
     final next = [..._hosts];
     final i = next.indexWhere((h) => h.id == host.id);
     if (i >= 0) {
+      if (Platform.isIOS && next[i].hostname != host.hostname) {
+        await screenStore.forget(host.id);
+      }
       next[i] = host;
     } else {
       next.add(host);
@@ -88,6 +97,20 @@ class HostRepository extends ChangeNotifier {
       await secrets.write(host.id, newSecrets);
     }
     await _persist(next);
+  });
+
+  Future<void> importMacs(String source) => _enqueue(() async {
+    _checkReady();
+    final hosts = parseMacProfiles(source);
+    final next = [..._hosts];
+    for (final host in hosts) {
+      if (_hosts.any((h) => h.hostname == host.hostname)) continue;
+      if (_hosts.any((h) => h.label == host.label)) {
+        throw StateError('Conflicting Mac profile');
+      }
+      next.add(host);
+    }
+    if (next.length != _hosts.length) await _persist(next);
   });
 
   /// Update the current entry, without resurrecting a deleted/edited server.
@@ -108,6 +131,7 @@ class HostRepository extends ChangeNotifier {
 
   Future<void> delete(String id) => _enqueue(() async {
     _checkReady();
+    if (Platform.isIOS) await screenStore.forget(id);
     await secrets.delete(id);
     await _persist(_hosts.where((h) => h.id != id).toList());
   });
