@@ -4,7 +4,7 @@ on:
   push:
     branches: [initial-mvp]
   pull_request:
-    branches: [initial-mvp, codex/ssh-ios-reliability-fixes]
+    branches: [initial-mvp]
   workflow_dispatch:
     inputs:
       upload_testflight:
