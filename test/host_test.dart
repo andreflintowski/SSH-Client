@@ -8,7 +8,7 @@ void main() {
       label: 'Home server',
       hostname: '192.168.1.10',
       port: 2222,
-      username: 'andre',
+      username: 'tester',
       auth: AuthMethod.key,
       knownFingerprint: 'SHA256:abc',
     );

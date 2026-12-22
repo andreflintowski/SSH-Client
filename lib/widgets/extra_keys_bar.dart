@@ -28,7 +28,7 @@ class ExtraKeysBar extends StatelessWidget {
               _key('↓', () => t.keyInput(TerminalKey.arrowDown)),
               _key('←', () => t.keyInput(TerminalKey.arrowLeft)),
               _key('→', () => t.keyInput(TerminalKey.arrowRight)),
-              for (final s in ['|', '-', '/', '~', ':', '*', '&'])
+              for (final s in ['|', '-', '/', r'\', '_', r'$', '~', ':', '*', '&', "'", '"'])
                 _key(s, () => session.send(s)),
               _key('Home', () => t.keyInput(TerminalKey.home)),
               _key('End', () => t.keyInput(TerminalKey.end)),
