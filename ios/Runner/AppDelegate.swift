@@ -1,9 +1,10 @@
 import Flutter
 import UIKit
+import UniformTypeIdentifiers
 
 @main
-@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
-  private var screenProbe: ScreenProbe?
+@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate, UIDocumentPickerDelegate {
+  private var pickerReply: FlutterResult?
 
   override func application(
     _ application: UIApplication,
@@ -15,27 +16,46 @@ import UIKit
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     guard let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "MacScreen") else { return }
-    let channel = FlutterMethodChannel(name: "ssh_client/mac_screen",
+    registrar.register(MacViewFactory(registrar.messenger()), withId: "ssh_client/screen")
+    let channel = FlutterMethodChannel(name: "ssh_client/profiles",
                                        binaryMessenger: registrar.messenger())
     channel.setMethodCallHandler { [weak self] call, reply in
-      guard call.method == "probe", let self else {
+      guard call.method == "pick", let self else {
         reply(FlutterMethodNotImplemented)
         return
       }
-      guard self.screenProbe == nil else { reply("busy"); return }
-      guard let args = call.arguments as? [String: String],
-            let host = args["hostname"], !host.isEmpty,
-            let username = args["username"], !username.isEmpty,
-            let password = args["password"], !password.isEmpty else {
-        reply("invalid")
+      guard self.pickerReply == nil,
+            let controller = UIApplication.shared.connectedScenes
+              .compactMap({ $0 as? UIWindowScene })
+              .first(where: { $0.activationState == .foregroundActive })?.keyWindow?.rootViewController,
+            controller.presentedViewController == nil else {
+        reply(FlutterError(code: "busy", message: nil, details: nil))
         return
       }
-      let probe = ScreenProbe(host: host, username: username, password: password)
-      self.screenProbe = probe
-      probe.start { [weak self] status in
-        self?.screenProbe = nil
-        reply(status)
-      }
+      self.pickerReply = reply
+      let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.json])
+      picker.delegate = self
+      controller.present(picker, animated: true)
+    }
+  }
+
+  func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+    pickerReply?(nil)
+    pickerReply = nil
+  }
+
+  func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+    defer { pickerReply = nil }
+    guard let url = urls.first else { pickerReply?(nil); return }
+    let scoped = url.startAccessingSecurityScopedResource()
+    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+    do {
+      let file = try FileHandle(forReadingFrom: url)
+      defer { try? file.close() }
+      let data = try file.read(upToCount: 4097) ?? Data()
+      pickerReply?(data.count <= 4096 ? String(decoding: data, as: UTF8.self) : "")
+    } catch {
+      pickerReply?(FlutterError(code: "read", message: nil, details: nil))
     }
   }
 }

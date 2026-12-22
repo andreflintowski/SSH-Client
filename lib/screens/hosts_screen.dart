@@ -1,3 +1,9 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+
+import '../screen/mac_screen.dart';
+
 import 'package:flutter/material.dart';
 
 import '../data/host_repository.dart';
@@ -13,7 +19,17 @@ class HostsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Hosts')),
+      appBar: AppBar(
+        title: const Text('Hosts'),
+        actions: [
+          if (Platform.isIOS)
+            TextButton.icon(
+              onPressed: () => _import(context),
+              icon: const Icon(Icons.file_open_outlined),
+              label: const Text('Импорт'),
+            ),
+        ],
+      ),
       floatingActionButton: ListenableBuilder(
         listenable: repo,
         builder: (_, _) => FloatingActionButton(
@@ -55,17 +71,23 @@ class HostsScreen extends StatelessWidget {
             separatorBuilder: (_, _) => const Divider(height: 1),
             itemBuilder: (context, i) {
               final h = hosts[i];
-              return ListTile(
+              final tile = ListTile(
                 leading: Icon(
                   h.auth == AuthMethod.key ? Icons.vpn_key : Icons.password,
                 ),
                 title: Text(h.displayName),
-                subtitle: Text('${h.username}@${h.hostname}:${h.port}'),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => TerminalScreen(repo: repo, host: h),
-                  ),
+                subtitle: Text(
+                  h.username.isEmpty
+                      ? h.hostname
+                      : '${h.username}@${h.hostname}:${h.port}',
                 ),
+                onTap: Platform.isIOS && h.username.isEmpty
+                    ? () => _edit(context, h)
+                    : () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => TerminalScreen(repo: repo, host: h),
+                        ),
+                      ),
                 trailing: PopupMenuButton<String>(
                   onSelected: (v) {
                     if (v == 'edit') _edit(context, h);
@@ -77,11 +99,66 @@ class HostsScreen extends StatelessWidget {
                   ],
                 ),
               );
+              if (!Platform.isIOS) return tile;
+              return Card(
+                elevation: 0,
+                margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                child: Column(
+                  children: [
+                    tile,
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        bottom: 12,
+                        left: 8,
+                        right: 8,
+                      ),
+                      child: Wrap(
+                        spacing: 8,
+                        children: [
+                          FilledButton.tonalIcon(
+                            onPressed: h.username.isEmpty
+                                ? () => _edit(context, h)
+                                : tile.onTap,
+                            icon: const Icon(Icons.terminal),
+                            label: const Text('Терминал'),
+                          ),
+                          FilledButton.icon(
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => MacScreen(host: h),
+                              ),
+                            ),
+                            icon: const Icon(Icons.desktop_mac),
+                            label: const Text('Экран'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
             },
           );
         },
       ),
     );
+  }
+
+  Future<void> _import(BuildContext context) async {
+    String message;
+    try {
+      final source = await const MethodChannel('ssh_client/profiles')
+          .invokeMethod<String>('pick');
+      if (source == null) return;
+      await repo.importMacs(source);
+      message = 'Профили Mac доступны. Существующие подключения сохранены.';
+    } catch (_) {
+      message = 'Не удалось импортировать. Проверьте файл и совпадения имён.';
+    }
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
   void _edit(BuildContext context, Host? host) {
