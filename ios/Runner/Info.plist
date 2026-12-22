@@ -8,6 +8,8 @@
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Used to connect to SSH servers and Mac Screen Sharing on your local network.</string>
 	<key>CFBundleDisplayName</key>
 	<string>SSH</string>
 	<key>CFBundleExecutable</key>

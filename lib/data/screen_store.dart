@@ -7,16 +7,21 @@ import '../models/host.dart';
 typedef ScreenLogin = ({String username, String password});
 
 class ScreenStore {
-  static const _storage = FlutterSecureStorage(
+  static const _defaultStorage = FlutterSecureStorage(
     iOptions: IOSOptions(
       accountName: 'ssh_client.screen',
       accessibility: KeychainAccessibility.unlocked_this_device,
     ),
   );
 
+  final FlutterSecureStorage _storage;
+
+  const ScreenStore({FlutterSecureStorage? storage})
+      : _storage = storage ?? _defaultStorage;
+
   static String _key(String id) => 'screen.v1.$id';
 
-  static Future<ScreenLogin?> read(Host host) async {
+  Future<ScreenLogin?> read(Host host) async {
     final raw = await _storage.read(key: _key(host.id));
     if (raw == null) return null;
     final value = jsonDecode(raw);
@@ -27,14 +32,14 @@ class ScreenStore {
     );
   }
 
-  static Future<void> save(Host host, ScreenLogin login) => _storage.write(
-    key: _key(host.id),
-    value: jsonEncode({
-      'hostname': host.hostname,
-      'username': login.username,
-      'password': login.password,
-    }),
-  );
+  Future<void> save(Host host, ScreenLogin login) => _storage.write(
+        key: _key(host.id),
+        value: jsonEncode({
+          'hostname': host.hostname,
+          'username': login.username,
+          'password': login.password,
+        }),
+      );
 
-  static Future<void> forget(String id) => _storage.delete(key: _key(id));
+  Future<void> forget(String id) => _storage.delete(key: _key(id));
 }
