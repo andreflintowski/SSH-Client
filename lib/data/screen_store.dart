@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../models/host.dart';
+import '../screen/screen_warmup.dart';
 
 typedef ScreenLogin = ({String username, String password});
 
@@ -41,5 +42,8 @@ class ScreenStore {
         }),
       );
 
-  Future<void> forget(String id) => _storage.delete(key: _key(id));
+  Future<void> forget(String id) async {
+    await ScreenWarmup.forget(id);
+    await _storage.delete(key: _key(id));
+  }
 }

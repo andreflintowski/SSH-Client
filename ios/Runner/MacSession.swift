@@ -152,7 +152,10 @@ final class MacSession: NSObject, FlutterPlatformView, VNCConnectionDelegate {
         DispatchQueue.main.async {
             guard self.client === connection, self.requestedARD, !self.pendingImage else { return }
             self.pendingImage = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.033) { [weak self] in
+            // The first update can be presented immediately. Coalesce only
+            // subsequent updates from the same connection.
+            let delay: DispatchTimeInterval = .milliseconds(self.ready ? 33 : 0)
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                 guard let self, self.client === connection else { return }
                 self.pendingImage = false
                 guard let image = connection.framebuffer?.cgImage else { return }
